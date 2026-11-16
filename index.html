@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rate Calc (prototype)</title>
+  <style>
+    :root { --ink:#1d2330; --muted:#6b7280; --line:#e5e7eb; --accent:#1f6feb; --bg:#f7f8fa; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, sans-serif; color:var(--ink); background:var(--bg); }
+    header { background:#fff; border-bottom:1px solid var(--line); padding:14px 20px; display:flex; justify-content:space-between; align-items:center; }
+    h1 { font-size:18px; margin:0; }
+    main { max-width:960px; margin:24px auto; padding:0 16px; }
+    .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:20px; margin-bottom:20px; }
+    label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
+    input, select { width:100%; padding:9px 10px; border:1px solid #cfd4dc; border-radius:6px; font-size:14px; }
+    button { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:10px 16px; font-size:14px; cursor:pointer; margin-top:14px; }
+    button.secondary { background:#fff; color:var(--ink); border:1px solid #cfd4dc; }
+    table { width:100%; border-collapse:collapse; font-size:14px; }
+    th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); }
+    th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; }
+    .num { text-align:right; font-variant-numeric: tabular-nums; }
+    .muted { color:var(--muted); font-size:13px; }
+    .badge { display:inline-block; font-size:12px; padding:2px 8px; border-radius:999px; background:#fff4d6; color:#7a5a00; }
+    .result { font-size:22px; font-weight:600; margin-top:12px; }
+    .error { color:#b42318; font-size:14px; margin-top:8px; }
+    .grid { display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
+    @media (max-width:640px) { .grid { grid-template-columns:1fr; } }
+    [hidden] { display:none !important; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Rate Calc <span class="badge">PROTOTYPE</span></h1>
+  <button id="signout" class="secondary" hidden>Sign out</button>
+</header>
+
+<main>
+  <!-- Login -->
+  <section id="login" class="card" hidden>
+    <h2 style="margin-top:0;font-size:16px;">Sign in</h2>
+    <p class="muted">Private to the owner. Sign-up is not available.</p>
+    <form id="loginForm">
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <button type="submit">Sign in</button>
+      <div id="loginError" class="error" hidden></div>
+    </form>
+  </section>
+
+  <!-- App -->
+  <section id="app" hidden>
+    <div class="card">
+      <h2 style="margin-top:0;font-size:16px;">Active rate card</h2>
+      <div id="cardInfo" class="muted">Loading...</div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0;font-size:16px;">Quick quote</h2>
+      <p class="muted">Ex-GST, before FAF. The FAF band table is not loaded yet, so FAF is not applied.</p>
+      <div class="grid">
+        <div>
+          <label for="service">Service</label>
+          <select id="service"></select>
+        </div>
+        <div>
+          <label for="zone">To zone</label>
+          <select id="zone"></select>
+        </div>
+        <div>
+          <label for="qty">Quantity (pallets, hours or km)</label>
+          <input id="qty" type="number" min="0" step="0.1" value="1">
+        </div>
+      </div>
+      <button id="quoteBtn">Calculate</button>
+      <div id="quoteOut" class="result" hidden></div>
+      <div id="quoteNote" class="muted"></div>
+      <div id="quoteError" class="error" hidden></div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0;font-size:16px;">Rate lines</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr><th>Service</th><th>To zone</th><th>Basis</th><th class="num">From</th><th class="num">To</th><th class="num">Rate</th><th class="num">Min charge</th><th>Notes</th></tr>
+          </thead>
+          <tbody id="lines"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="app.js"></script>
+</body>
+</html>
