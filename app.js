@@ -51,6 +51,11 @@ $("signout").addEventListener("click", async () => {
 });
 
 async function loadApp() {
+  lines = [];
+  renderLines();
+  populateQuoteControls();
+  $("quoteOut").hidden = true;
+  $("quoteNote").textContent = "";
   showView("app");
   const { data: cards, error: cardErr } = await sb
     .from("rate_cards")
@@ -80,7 +85,7 @@ async function loadApp() {
 
   const { data: rows, error: lineErr } = await sb
     .from("rate_lines")
-    .select("service_type, from_zone, to_zone, basis, min_qty, max_qty, rate, min_charge, notes")
+    .select("service_type, from_zone, to_zone, basis, min_qty, max_qty, rate, min_charge, max_charge, notes")
     .eq("rate_card_id", card.id)
     .order("service_type")
     .order("min_qty", { nullsFirst: true });
@@ -111,9 +116,15 @@ function renderLines() {
 
 function populateQuoteControls() {
   const services = [...new Set(lines.map((l) => l.service_type))];
-  const zones = [...new Set(lines.map((l) => l.to_zone).filter(Boolean))];
+  const origins = [...new Set(lines.map((l) => l.from_zone || ""))];
+  $("origin").innerHTML = origins.map(zoneOption).join("");
+  const zones = [...new Set(lines.map((l) => l.to_zone || ""))];
   $("service").innerHTML = services.map((s) => `<option>${escapeHtml(s)}</option>`).join("");
-  $("zone").innerHTML = zones.map((z) => `<option>${escapeHtml(z)}</option>`).join("");
+  $("zone").innerHTML = zones.map(zoneOption).join("");
+}
+
+function zoneOption(zone) {
+  return `<option value="${escapeHtml(zone)}">${escapeHtml(zone || "Unspecified")}</option>`;
 }
 
 $("quoteBtn").addEventListener("click", () => {
@@ -124,38 +135,31 @@ $("quoteBtn").addEventListener("click", () => {
   const service = $("service").value;
   const zone = $("zone").value;
   const qty = Number($("qty").value);
-  if (!(qty > 0)) {
+  if (!Number.isFinite(qty) || qty <= 0) {
     showQuoteError("Enter a quantity above zero.");
     return;
   }
 
-  const candidates = lines.filter((l) => l.service_type === service && l.to_zone === zone);
-  if (candidates.length === 0) {
-    showQuoteError("No rate line for that service and zone.");
-    return;
-  }
-  const basis = candidates[0].basis;
-  let price = null;
-  let note = "";
-
-  if (basis === "per_pallet") {
-    const band = candidates.find((l) => qty >= (l.min_qty ?? 0) && qty <= (l.max_qty ?? 999999));
-    if (!band) return showQuoteError("No pallet band covers that quantity.");
-    price = qty * Number(band.rate);
-    note = `${qty} pallet(s) at ${money(band.rate)} each (band ${band.min_qty}-${band.max_qty >= 999 ? "+" : band.max_qty}).`;
-  } else if (basis === "per_job") {
-    price = Number(candidates[0].rate);
-    note = "Flat rate per job.";
-  } else if (basis === "per_km") {
-    price = qty * Number(candidates[0].rate);
-    note = `${qty} km at ${money(candidates[0].rate)} per km.`;
-  } else if (basis === "per_hour") {
-    const l = candidates[0];
-    price = Math.max(qty * Number(l.rate), Number(l.min_charge || 0));
-    note = `${qty} hour(s) at ${money(l.rate)} per hour, minimum ${money(l.min_charge)}.`;
-  } else {
-    return showQuoteError(`Basis "${basis}" is not supported by this prototype yet.`);
-  }
+  const origin = $("origin").value;
+  const matches = lines.filter((line) =>
+    line.service_type === service && (line.from_zone || "") === origin &&
+    (line.to_zone || "") === zone && qty >= (line.min_qty ?? 0) && qty <= (line.max_qty ?? Infinity)
+  );
+  if (!matches.length) return showQuoteError("No rate covers this service, lane and quantity.");
+  if (matches.length > 1) return showQuoteError("Overlapping rates cover this selection. Check the rate card before quoting.");
+  const line = matches[0];
+  const units = { per_job: "job", per_hour: "hour", per_km: "km", per_pallet: "pallet" };
+  const unit = units[line.basis];
+  if (!unit) return showQuoteError("This pricing basis is not supported by the prototype.");
+  if (line.rate == null || !Number.isFinite(Number(line.rate))) return showQuoteError("The rate is missing or invalid.");
+  const min = line.min_charge == null ? -Infinity : Number(line.min_charge);
+  const max = line.max_charge == null ? Infinity : Number(line.max_charge);
+  if (Number.isNaN(min) || Number.isNaN(max) || min > max) return showQuoteError("Check the minimum and maximum charges.");
+  const subtotal = (line.basis === "per_job" ? 1 : qty) * Number(line.rate);
+  const price = Math.min(max, Math.max(min, subtotal));
+  let note = `${money(line.rate)} per ${unit}.`;
+  if (price > subtotal) note += ` Minimum charge ${money(min)} applied.`;
+  if (price < subtotal) note += ` Maximum charge ${money(max)} applied.`;
 
   $("quoteOut").textContent = `${money(price)} ex-GST, before FAF`;
   $("quoteOut").hidden = false;
